@@ -15,11 +15,14 @@ pipeline {
   stages {
     stage('Validate') {
       steps {
-        script {
-          if (!(params.HOST_PORT ==~ /\d{4,5}/)) {
-            error('HOST_PORT must be a number')
-          }
-        }
+                script {
+                    if (!(params.HOST_PORT ==~ /\d{4,5}/)) {
+                        error('HOST_PORT must be a number')
+                    }
+                    if (params.HOST_PORT in ['8080', '8082', '5173', '50000']) {
+                        error("Port ${params.HOST_PORT} is reserved for the platform")
+                    }
+                }
       }
     }
     stage('Checkout') {
@@ -34,7 +37,11 @@ pipeline {
       }
     }
     stage('Build image') {
-      steps { sh "docker build -t ${env.APP}:${BUILD_NUMBER} ." }
+      steps {sh """
+              docker rm -f ${env.APP} || true
+              docker ps -q --filter publish=${params.HOST_PORT} | xargs -r docker rm -f
+              docker run -d --name ${env.APP} -p ${params.HOST_PORT}:8081 ${env.APP}:${BUILD_NUMBER}
+            """}
     }
     stage('Deploy') {
       steps {
